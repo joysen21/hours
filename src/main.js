@@ -2,18 +2,18 @@ import './style.css'
 import { supabase, configured } from './supabase.js'
 
 const $ = s => document.querySelector(s)
-const MAX = 10
 const MN = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez']
 const COL = ['#0f5f5a','#d08c1e','#3b6fb6','#b5483a','#7a5fa8','#4f9a4a','#c0609a','#6b7b83','#a38a2c','#2a9db5']
 const VIEWS = ['load','config','login','reset','erfassen','eintraege','auswertung','kunden']
 const APP_VIEWS = ['erfassen','eintraege','auswertung','kunden']
 
 // Lokaler Zustand – gleiche Struktur wie in der ursprünglichen Version:
-// customers: [{id,name}], entries: { 'customerId|YYYY-MM-DD': stunden }
+// customers: [{id,name,active}], entries: { 'customerId|YYYY-MM-DD': stunden }
 let S = { customers: [], entries: {} }
 let user = null
 let loaded = false
 let signUpMode = false
+let pin = null // Kunde, der beim nächsten Öffnen von „Erfassen“ gewählt sein soll (auch inaktiv)
 let recovering = /type=recovery/.test(location.hash)
 
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) }
@@ -23,7 +23,6 @@ const name = id => (S.customers.find(c => c.id === id) || { name: '(unbekannt)' 
 function say(el, t, bad) { el.textContent = t; el.className = bad ? 'err' : '' }
 const errText = e => {
   const m = (e && (e.message || e.error_description)) || String(e)
-  if (/Maximal 10 Kunden/.test(m)) return 'Maximal ' + MAX + ' Kunden.'
   if (/Invalid login credentials/i.test(m)) return 'E-Mail oder Passwort falsch.'
   if (/Email not confirmed/i.test(m)) return 'Bitte bestätige zuerst deine E-Mail-Adresse.'
   if (/User already registered/i.test(m)) return 'Für diese E-Mail gibt es bereits ein Konto.'
@@ -46,7 +45,7 @@ async function fetchAllEntries() {
 
 async function loadAll() {
   const [c, e] = await Promise.all([
-    supabase.from('customers').select('id,name').order('created_at'),
+    supabase.from('customers').select('id,name,active').order('created_at'),
     fetchAllEntries()
   ])
   if (c.error) throw c.error
@@ -72,11 +71,14 @@ function show(v) {
 // ---------------------------------------------------------------- Erfassen
 
 function renderForm() {
-  const has = S.customers.length > 0
+  const sel = $('#cs'), want = pin || sel.value; pin = null; sel.textContent = ''
+  // Nur aktive Kunden zur Auswahl – außer ein inaktiver wurde aus den Einträgen heraus geöffnet
+  const opts = S.customers.filter(c => c.active || c.id === want)
+  opts.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name + (c.active ? '' : ' (inaktiv)'); sel.appendChild(o) })
+  if (opts.some(c => c.id === want)) sel.value = want
+  const has = opts.length > 0
   $('#noc').hidden = has; $('#form').hidden = !has
-  const sel = $('#cs'), cur = sel.value; sel.textContent = ''
-  S.customers.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; sel.appendChild(o) })
-  if (S.customers.some(c => c.id === cur)) sel.value = cur
+  $('#noct').textContent = S.customers.length ? 'Es gibt keinen aktiven Kunden. Aktiviere einen Kunden oder lege einen neuen an.' : 'Es gibt noch keinen Kunden. Lege zuerst einen Kunden an.'
   if (!$('#dt').value) $('#dt').value = today()
   loadVal()
 }
@@ -129,7 +131,7 @@ function renderList() {
     const [c, d] = k.split('|'), li = document.createElement('li'), b = document.createElement('button')
     b.className = 'row'; b.innerHTML = '<span></span><b></b>'
     b.children[0].textContent = fmtDate(d) + '  ' + name(c); b.children[1].textContent = fmt(S.entries[k]) + ' h'
-    b.onclick = () => { $('#dt').value = d; show('erfassen'); $('#cs').value = c; loadVal() }
+    b.onclick = () => { $('#dt').value = d; pin = c; show('erfassen') }
     li.appendChild(b); ul.appendChild(li)
   })
 }
@@ -175,30 +177,41 @@ function renderStats() {
 
 // ---------------------------------------------------------------- Kunden
 
+function custRow(c) {
+  const li = document.createElement('li'), i = document.createElement('input'), t = document.createElement('button')
+  li.className = 'cust' + (c.active ? '' : ' off')
+  i.type = 'text'; i.value = c.name; i.setAttribute('aria-label', 'Kundenname')
+  i.onchange = async () => {
+    const v = i.value.trim(); if (!v || v === c.name) { i.value = c.name; return }
+    const { error } = await supabase.from('customers').update({ name: v }).eq('id', c.id)
+    if (error) { i.value = c.name; return say($('#cmsg'), 'Umbenennen fehlgeschlagen: ' + errText(error), 1) }
+    c.name = v; say($('#cmsg'), '')
+  }
+  t.type = 'button'; t.className = 'sec'; t.textContent = c.active ? 'Inaktiv setzen' : 'Aktivieren'
+  t.setAttribute('aria-label', (c.active ? 'Inaktiv setzen: ' : 'Aktivieren: ') + c.name)
+  t.onclick = async () => {
+    t.disabled = true
+    const { error } = await supabase.from('customers').update({ active: !c.active }).eq('id', c.id)
+    if (error) { t.disabled = false; return say($('#cmsg'), 'Ändern fehlgeschlagen: ' + errText(error), 1) }
+    c.active = !c.active; say($('#cmsg'), ''); renderCust()
+  }
+  li.appendChild(i); li.appendChild(t)
+  return li
+}
 function renderCust() {
-  $('#cnt').textContent = S.customers.length + ' von ' + MAX + ' Kunden'
-  const ul = $('#cl'); ul.textContent = ''
-  S.customers.forEach(c => {
-    const li = document.createElement('li'), i = document.createElement('input')
-    i.type = 'text'; i.value = c.name; i.setAttribute('aria-label', 'Kundenname')
-    i.onchange = async () => {
-      const v = i.value.trim(); if (!v || v === c.name) { i.value = c.name; return }
-      const { error } = await supabase.from('customers').update({ name: v }).eq('id', c.id)
-      if (error) { i.value = c.name; return say($('#cmsg'), 'Umbenennen fehlgeschlagen: ' + errText(error), 1) }
-      c.name = v; say($('#cmsg'), '')
-    }
-    li.appendChild(i); ul.appendChild(li)
-  })
-  $('#na').disabled = S.customers.length >= MAX
+  const on = S.customers.filter(c => c.active), off = S.customers.filter(c => !c.active)
+  const ul = $('#cl'); ul.textContent = ''; on.forEach(c => ul.appendChild(custRow(c)))
+  const il = $('#icl'); il.textContent = ''; off.forEach(c => il.appendChild(custRow(c)))
+  $('#inact').hidden = !off.length
   $('#who').textContent = user ? 'Angemeldet als ' + user.email : ''
 }
 async function addCust() {
   const v = $('#nn').value.trim(), m = $('#cmsg')
   if (!v) return say(m, 'Bitte einen Namen eingeben.', 1)
-  if (S.customers.length >= MAX) return say(m, 'Maximal ' + MAX + ' Kunden.', 1)
   $('#na').disabled = true
-  const { data, error } = await supabase.from('customers').insert({ name: v }).select('id,name').single()
-  if (error) { renderCust(); return say(m, errText(error), 1) }
+  const { data, error } = await supabase.from('customers').insert({ name: v }).select('id,name,active').single()
+  $('#na').disabled = false
+  if (error) return say(m, errText(error), 1)
   S.customers.push(data)
   $('#nn').value = ''; say(m, ''); renderCust()
 }
@@ -230,8 +243,7 @@ async function restore() {
       const nm = String(c.name || '').trim(); if (!nm) continue
       let hit = S.customers.find(x => x.name.toLowerCase() === nm.toLowerCase())
       if (!hit) {
-        if (S.customers.length >= MAX) continue
-        const { data, error } = await supabase.from('customers').insert({ name: nm }).select('id,name').single()
+        const { data, error } = await supabase.from('customers').insert({ name: nm }).select('id,name,active').single()
         if (error) throw error
         S.customers.push(data); hit = data
       }
@@ -247,8 +259,7 @@ async function restore() {
       if (error) throw error
     }
     await loadAll(); renderCust()
-    const skipped = p.customers.length - Object.keys(idMap).length
-    say(m, 'Importiert: ' + Object.keys(idMap).length + ' Kunden, ' + rows.length + ' Einträge.' + (skipped > 0 ? ' ' + skipped + ' Kunden übersprungen (Limit ' + MAX + ').' : ''))
+    say(m, 'Importiert: ' + Object.keys(idMap).length + ' Kunden, ' + rows.length + ' Einträge.')
   } catch (e) {
     say(m, 'Import fehlgeschlagen: ' + errText(e), 1)
   } finally { btn.disabled = false }

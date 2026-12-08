@@ -51,7 +51,7 @@
 <section id="v-erfassen" hidden>
   <h1>Stunden erfassen</h1>
   <div id="noc" hidden>
-    <p>Es gibt noch keinen Kunden. Lege zuerst einen Kunden an.</p>
+    <p id="noct">Es gibt noch keinen Kunden. Lege zuerst einen Kunden an.</p>
     <button class="primary" id="goc">Kunden anlegen</button>
   </div>
   <div id="form">
@@ -88,10 +88,15 @@
 
 <section id="v-kunden" hidden>
   <h1>Kunden</h1>
-  <p class="mut" id="cnt"></p>
   <ul id="cl"></ul>
   <div class="add"><input type="text" id="nn" placeholder="Name des Hotels" aria-label="Neuer Kunde"><button class="sec" id="na">Hinzufügen</button></div>
   <p id="cmsg" class="err" role="status"></p>
+
+  <div id="inact" hidden>
+    <h2>Inaktiv</h2>
+    <p class="mut">Inaktive Kunden erscheinen nicht mehr bei „Erfassen“. Ihre Einträge und Auswertungen bleiben erhalten.</p>
+    <ul id="icl"></ul>
+  </div>
 
   <h2>Sicherung</h2>
   <p class="mut">Die Daten liegen sicher in der Cloud. Optional kannst du eine Sicherung als Text kopieren – oder eine Sicherung aus der alten iPhone-Version hier einfügen und importieren.</p>

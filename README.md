@@ -6,7 +6,7 @@ Daten liegen in **Supabase** (Postgres + Auth), gehostet wird auf **Vercel**.
 - Vanilla JS + Vite, keine Frameworks
 - Login mit E-Mail + Passwort (Supabase Auth), Passwort-Reset per Mail
 - Row Level Security: jeder Benutzer sieht nur seine eigenen Kunden und Einträge
-- Max. 10 Kunden pro Benutzer (im Client und per DB-Trigger)
+- Beliebig viele Kunden; Kunden können inaktiv gesetzt werden (erscheinen dann nicht mehr beim Erfassen)
 - Import der Sicherung aus der alten localStorage-Version
 
 ## Projektstruktur

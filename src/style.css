@@ -10,10 +10,12 @@ h1{font-size:1.5rem;margin:8px 0 18px;letter-spacing:-.01em}
 h2{font-size:1.05rem;margin:28px 0 8px}
 label{display:block;font-weight:600;font-size:.9rem;margin:0 0 14px}
 select,input,textarea,button{font:inherit;color:inherit}
+/* Doppeltippen auf Knöpfe soll nicht zoomen (iOS) */
+button{touch-action:manipulation}
 select,input[type=date],input[type=month],input[type=text],input[type=email],input[type=password],textarea{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:48px}
 textarea{min-height:90px;font-size:.8rem}
 code{font-size:.85em}
-.hrs{display:flex;gap:10px;align-items:stretch;margin:6px 0 4px}
+.hrs{touch-action:manipulation;display:flex;gap:10px;align-items:stretch;margin:6px 0 4px}
 .hrs input{flex:1;min-width:0;text-align:center;font-size:3rem;font-weight:700;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--card);-moz-appearance:textfield}
 .hrs button{width:64px;font-size:2rem;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer}
 .hint,.mut{color:var(--mut);font-size:.85rem;margin:0 0 18px}
@@ -33,6 +35,10 @@ ul{list-style:none;margin:0;padding:0}
 .add{display:flex;gap:10px;margin-top:10px}
 .add input{margin:0;flex:1}
 ul input[type=text]{margin:0 0 8px}
+.cust{display:flex;gap:8px;align-items:flex-start}
+.cust input[type=text]{flex:1;min-width:0}
+.cust button.sec{flex:none;min-height:48px;padding:0 12px;font-size:.9rem}
+.cust.off input[type=text]{color:var(--mut);background:transparent}
 .ch{display:flex;gap:3px;align-items:flex-end;margin:10px 0 6px}
 .col{flex:1;min-width:0;height:190px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0;border:0;background:none;cursor:pointer}
 .col .v{font-size:.68rem;text-align:center;color:var(--mut);min-height:1em;font-variant-numeric:tabular-nums}

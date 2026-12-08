@@ -6,6 +6,7 @@ create table if not exists public.customers (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
   name       text not null check (char_length(btrim(name)) between 1 and 100),
+  active     boolean not null default true,
   created_at timestamptz not null default now()
 );
 create index if not exists customers_user_idx on public.customers(user_id);
@@ -57,16 +58,7 @@ drop trigger if exists entries_touch on public.entries;
 create trigger entries_touch before update on public.entries
   for each row execute function public.touch_updated_at();
 
--- Maximal 10 Kunden pro Benutzer ----------------------------------------
-create or replace function public.check_customer_limit()
-returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  if (select count(*) from public.customers where user_id = new.user_id) >= 10 then
-    raise exception 'Maximal 10 Kunden' using errcode = 'P0001';
-  end if;
-  return new;
-end $$;
-
+-- Kein Limit für die Anzahl Kunden (früheres 10er-Limit entfernen) -----
 drop trigger if exists customers_limit on public.customers;
-create trigger customers_limit before insert on public.customers
-  for each row execute function public.check_customer_limit();
+drop trigger if exists customers_limit_trg on public.customers;
+drop function if exists public.check_customer_limit();
