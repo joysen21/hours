@@ -83,13 +83,40 @@ function renderForm() {
   loadVal()
 }
 function loadVal() {
-  const k = $('#cs').value + '|' + $('#dt').value, v = S.entries[k]
+  const v = S.entries[$('#cs').value + '|' + $('#dt').value]
   $('#hr').value = v === undefined ? '' : v
-  say($('#msg'), v === undefined ? '' : 'Bereits erfasst: ' + fmt(v) + ' h. Speichern überschreibt.')
+  syncSave(true)
+}
+// Leer/0 bei vorhandenem Eintrag = löschen: Knopf sagt das deutlich. Ohne Eintrag gibt es nichts zu speichern.
+// withMsg: Hinweis unter dem Knopf passend zum Zustand neu schreiben (nicht nach dem Speichern)
+function syncSave(withMsg) {
+  const raw = String($('#hr').value).replace(',', '.').trim(), btn = $('#sv'), d = $('#dt').value
+  const zero = !$('#hr').validity.badInput && (raw === '' || parseFloat(raw) === 0)
+  const v = S.entries[$('#cs').value + '|' + d], has = v !== undefined
+  const del = zero && has
+  btn.textContent = del ? 'Eintrag löschen' : 'Speichern'
+  btn.classList.toggle('danger', del)
+  btn.disabled = zero && !has
+  if (!withMsg) return
+  const t = []
+  if (d > today()) t.push('Achtung: Dieser Tag liegt in der Zukunft.')
+  if (has) t.push('Bereits erfasst: ' + fmt(v) + ' h. ' + (del ? '„Eintrag löschen“ entfernt ihn.' : 'Speichern überschreibt.'))
+  say($('#msg'), t.join(' '))
 }
 function step(d) {
   let v = parseFloat(String($('#hr').value).replace(',', '.')); if (isNaN(v)) v = 0
   $('#hr').value = Math.min(24, Math.max(0, Math.round((v + d) * 4) / 4))
+  syncSave(true)
+}
+// Meldung mit „Rückgängig“-Knopf nach dem Löschen
+function sayUndo(text, undo) {
+  const m = $('#msg'); say(m, text + ' ')
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'link undo'; b.textContent = 'Rückgängig'
+  b.onclick = async () => {
+    b.disabled = true
+    try { await undo() } catch (e) { b.disabled = false; say(m, 'Rückgängig fehlgeschlagen: ' + errText(e), 1) }
+  }
+  m.appendChild(b)
 }
 async function saveEntry() {
   const raw = String($('#hr').value).replace(',', '.').trim(), c = $('#cs').value, d = $('#dt').value
@@ -98,18 +125,26 @@ async function saveEntry() {
   if ($('#hr').validity.badInput) return say($('#msg'), 'Bitte eine Zahl zwischen 0 und 24 eingeben.', 1)
   const v = raw === '' ? 0 : Math.round(parseFloat(raw) * 100) / 100
   if (isNaN(v) || v < 0 || v > 24) return say($('#msg'), 'Bitte eine Zahl zwischen 0 und 24 eingeben.', 1)
-  const k = c + '|' + d, btn = $('#sv')
-  btn.disabled = true; say($('#msg'), 'Speichert …')
+  const k = c + '|' + d, btn = $('#sv'), prev = S.entries[k]
+  if (v === 0 && prev === undefined) return syncSave()
+  btn.disabled = true; say($('#msg'), v === 0 ? 'Löscht …' : 'Speichert …')
   try {
     const res = v === 0
       ? await supabase.from('entries').delete().eq('customer_id', c).eq('day', d)
       : await supabase.from('entries').upsert({ customer_id: c, day: d, hours: v }, { onConflict: 'customer_id,day' })
     if (res.error) throw res.error
     if (v === 0) delete S.entries[k]; else S.entries[k] = v
-    say($('#msg'), v === 0 ? 'Eintrag gelöscht.' : 'Gespeichert: ' + fmt(v) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.')
+    if (v === 0) sayUndo('Gelöscht: ' + fmt(prev) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.', async () => {
+      const { error } = await supabase.from('entries').upsert({ customer_id: c, day: d, hours: prev }, { onConflict: 'customer_id,day' })
+      if (error) throw error
+      S.entries[k] = prev
+      if ($('#cs').value === c && $('#dt').value === d) $('#hr').value = prev
+      syncSave(); say($('#msg'), 'Wiederhergestellt: ' + fmt(prev) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.')
+    })
+    else say($('#msg'), 'Gespeichert: ' + fmt(v) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.')
   } catch (e) {
-    say($('#msg'), 'Nicht gespeichert: ' + errText(e), 1)
-  } finally { btn.disabled = false }
+    say($('#msg'), (v === 0 ? 'Nicht gelöscht: ' : 'Nicht gespeichert: ') + errText(e), 1)
+  } finally { syncSave() }
 }
 
 // ---------------------------------------------------------------- Einträge
@@ -236,6 +271,13 @@ async function restore() {
     if (!p || !Array.isArray(p.customers) || !p.entries || typeof p.entries !== 'object') throw 0
   } catch (e) { return say(m, 'Der Text ist keine gültige Sicherung.', 1) }
 
+  // Vorher sagen, was passiert: wie viele bestehende Einträge überschrieben würden
+  const byName = {}; S.customers.forEach(c => { byName[c.name.toLowerCase()] = c.id })
+  const oldName = {}; p.customers.forEach(c => { oldName[c.id] = String(c.name || '').trim().toLowerCase() })
+  const keys = Object.keys(p.entries)
+  const over = keys.filter(k => { const [oc, d] = k.split('|'), id = byName[oldName[oc]]; return id && S.entries[id + '|' + d] !== undefined }).length
+  if (!confirm('Sicherung mit ' + keys.length + ' Einträgen importieren?' + (over ? '\n\n' + over + ' bestehende Einträge werden dabei überschrieben.' : ''))) return say(m, 'Import abgebrochen.')
+
   const btn = $('#rs'); btn.disabled = true; say(m, 'Importiert …')
   try {
     const idMap = {}
@@ -321,12 +363,12 @@ function bind() {
   $('#goc').onclick = () => show('kunden')
   $('#cs').onchange = loadVal; $('#dt').onchange = loadVal
   $('#mi').onclick = () => step(-.5); $('#pl').onclick = () => step(.5)
-  $('#sv').onclick = saveEntry; $('#mo').onchange = renderList; $('#yr').onchange = renderStats
+  $('#sv').onclick = saveEntry; $('#hr').oninput = () => syncSave(true); $('#mo').onchange = renderList; $('#yr').onchange = renderStats
   $('#na').onclick = addCust; $('#nn').onkeydown = e => { if (e.key === 'Enter') addCust() }
   $('#cp').onclick = backup; $('#rs').onclick = restore
   $('#lf').onsubmit = submitLogin; $('#ltog').onclick = () => setLoginMode(!signUpMode); $('#lfgt').onclick = forgot
   $('#rf').onsubmit = submitReset
-  $('#lo').onclick = () => supabase.auth.signOut()
+  $('#lo').onclick = () => { if (confirm('Wirklich abmelden?')) supabase.auth.signOut() }
 }
 
 if (!configured) {

@@ -20,9 +20,11 @@ code{font-size:.85em}
 .hrs button{width:64px;font-size:2rem;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer}
 .hint,.mut{color:var(--mut);font-size:.85rem;margin:0 0 18px}
 button.primary{width:100%;min-height:52px;border:0;border-radius:12px;background:var(--acc);color:var(--aci);font-weight:700;font-size:1.05rem;cursor:pointer}
+button.primary.danger{background:var(--err)}
 button.sec{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
 button.link{border:0;background:none;color:var(--acc);padding:10px 0;cursor:pointer;font-size:.95rem;text-align:left}
 button:disabled{opacity:.55;cursor:default}
+#msg .undo{padding:0;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .links{display:flex;flex-direction:column;align-items:flex-start;margin-top:8px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #msg,#bmsg,#lmsg,#rmsg{min-height:1.4em;margin:12px 0 0;font-size:.95rem}
