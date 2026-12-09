@@ -3,7 +3,10 @@ import { supabase, configured } from './supabase.js'
 
 const $ = s => document.querySelector(s)
 const MN = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez']
-const COL = ['#0f5f5a','#d08c1e','#3b6fb6','#b5483a','#7a5fa8','#4f9a4a','#c0609a','#6b7b83','#a38a2c','#2a9db5']
+// Feste Hotelfarbe: nach Reihenfolge der Anlage, Werte für hell/dunkel in style.css (--h0 … --h9)
+const NCOL = 10
+const hc = id => { const i = S.customers.findIndex(c => c.id === id); return 'var(--h' + ((i < 0 ? 0 : i) % NCOL) + ')' }
+const dot = id => { const d = document.createElement('i'); d.className = 'hd'; d.style.background = hc(id); d.setAttribute('aria-hidden', 'true'); return d }
 const VIEWS = ['load','config','login','reset','erfassen','eintraege','auswertung','kunden']
 const APP_VIEWS = ['erfassen','eintraege','auswertung','kunden']
 
@@ -77,6 +80,7 @@ function renderForm() {
   opts.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name + (c.active ? '' : ' (inaktiv)'); sel.appendChild(o) })
   if (opts.some(c => c.id === want)) sel.value = want
   const has = opts.length > 0
+  $('#csd').style.background = hc(sel.value)
   $('#noc').hidden = has; $('#form').hidden = !has
   $('#noct').textContent = S.customers.length ? 'Es gibt keinen aktiven Kunden. Aktiviere einen Kunden oder lege einen neuen an.' : 'Es gibt noch keinen Kunden. Lege zuerst einen Kunden an.'
   if (!$('#dt').value) $('#dt').value = today()
@@ -201,7 +205,7 @@ function renderList() {
     card.className = 'card' + (filt === c ? ' on' : '')
     pick.type = 'button'; pick.className = 'pick'; pick.setAttribute('aria-pressed', filt === c)
     pick.innerHTML = '<span class="n"></span><span class="d"></span><b></b>'
-    pick.querySelector('.n').textContent = name(c)
+    pick.querySelector('.n').textContent = name(c); pick.querySelector('.n').prepend(dot(c))
     pick.querySelector('.d').textContent = ks.length + (ks.length === 1 ? ' Tag' : ' Tage')
     pick.querySelector('b').textContent = fmt(sum(ks)) + ' h'
     pick.onclick = () => { filt = filt === c ? null : c; renderList() }
@@ -235,7 +239,7 @@ function renderList() {
     const li = document.createElement('li'), b = document.createElement('button')
     b.className = 'row'; b.innerHTML = '<span class="dt"></span><span class="cn"></span><b></b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
     b.querySelector('.dt').textContent = dayLabel(d)
-    b.querySelector('.cn').textContent = filt ? '' : name(c)
+    b.querySelector('.cn').textContent = filt ? '' : name(c); if (!filt) b.querySelector('.cn').prepend(dot(c))
     b.querySelector('b').textContent = fmt(S.entries[k]) + ' h'
     b.setAttribute('aria-label', dayLabel(d) + ', ' + name(c) + ', ' + fmt(S.entries[k]) + ' Stunden, bearbeiten')
     b.onclick = () => { $('#dt').value = d; pin = c; show('erfassen') }
@@ -263,7 +267,7 @@ function renderStats() {
     col.className = 'col'; col.setAttribute('aria-label', n + ' ' + y + ': ' + fmt(tots[i]) + ' Stunden')
     const v = document.createElement('span'); v.className = 'v'; v.textContent = tots[i] ? Math.round(tots[i]) : ''
     const bar = document.createElement('div'); bar.className = 'bar'; bar.style.height = Math.round(tots[i] / max * 140) + 'px'
-    S.customers.forEach((c, ci) => { const h = M[i][c.id]; if (!h) return; const s = document.createElement('i'); s.style.flex = h + ' 1 0'; s.style.background = COL[ci % COL.length]; bar.appendChild(s) })
+    S.customers.forEach((c, ci) => { const h = M[i][c.id]; if (!h) return; const s = document.createElement('i'); s.style.flex = h + ' 1 0'; s.style.background = hc(c.id); bar.appendChild(s) })
     const l = document.createElement('span'); l.className = 'l'; l.textContent = n
     col.appendChild(v); col.appendChild(bar); col.appendChild(l)
     col.onclick = () => { $('#mo').value = y + '-' + String(i + 1).padStart(2, '0'); show('eintraege') }
@@ -275,9 +279,9 @@ function renderStats() {
   list.forEach(x => {
     const r = document.createElement('div'); r.className = 'cr'
     r.innerHTML = '<div class="t"><span><i class="d"></i><span class="n"></span></span><b></b></div><div class="tr"><i></i></div>'
-    r.querySelector('.d').style.background = COL[x.ci % COL.length]
+    r.querySelector('.d').style.background = hc(x.c.id)
     r.querySelector('.n').textContent = x.c.name; r.querySelector('b').textContent = fmt(x.h) + ' h'
-    const f = r.querySelector('.tr i'); f.style.width = (x.h / list[0].h * 100) + '%'; f.style.background = COL[x.ci % COL.length]
+    const f = r.querySelector('.tr i'); f.style.width = (x.h / list[0].h * 100) + '%'; f.style.background = hc(x.c.id)
     cb.appendChild(r)
   })
 }
@@ -302,7 +306,7 @@ function custRow(c) {
     if (error) { t.disabled = false; return say($('#cmsg'), 'Ändern fehlgeschlagen: ' + errText(error), 1) }
     c.active = !c.active; say($('#cmsg'), ''); renderCust()
   }
-  li.appendChild(i); li.appendChild(t)
+  li.appendChild(dot(c.id)); li.appendChild(i); li.appendChild(t)
   return li
 }
 function renderCust() {
@@ -433,7 +437,7 @@ async function enterApp() {
 function bind() {
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v))
   $('#goc').onclick = () => show('kunden')
-  $('#cs').onchange = loadVal; $('#dt').onchange = loadVal
+  $('#cs').onchange = () => { $('#csd').style.background = hc($('#cs').value); loadVal() }; $('#dt').onchange = loadVal
   $('#mi').onclick = () => step(-.5); $('#pl').onclick = () => step(.5)
   $('#sv').onclick = saveEntry; $('#hr').oninput = () => syncSave(true); $('#mo').onchange = renderList; $('#mprev').onclick = () => shiftMonth(-1); $('#mnext').onclick = () => shiftMonth(1); $('#yr').onchange = renderStats
   $('#na').onclick = addCust; $('#nn').onkeydown = e => { if (e.key === 'Enter') addCust() }
