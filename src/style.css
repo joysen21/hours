@@ -90,7 +90,9 @@ nav button[aria-current=true]{color:var(--acc);box-shadow:inset 0 3px 0 var(--ac
 /* Hotelfarben: fester Punkt je Kunde */
 .hd{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
 .selw{display:block;position:relative;margin-top:6px}
-.selw select{margin-top:0;padding-left:34px}
+.selw select{margin-top:0;padding-left:34px;padding-right:40px;-webkit-appearance:none;appearance:none}
+/* iOS ignoriert padding bei nativen Auswahlfeldern: eigene Optik mit eigenem Pfeil */
+.selw::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);pointer-events:none}
 .selw .hd{position:absolute;left:14px;top:50%;margin-top:-5px;pointer-events:none}
 .pick .n{display:flex;align-items:center;gap:8px}
 .pick .d{padding-left:18px}
@@ -148,8 +150,14 @@ input,textarea{caret-color:var(--acc)}
 .week{margin-top:22px}
 .whead{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;margin:0 0 8px;font-variant-numeric:tabular-nums}
 .whead.sm{margin:16px 0 0;font-weight:600}
-.wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-.wday{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:62px;padding:7px 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-variant-numeric:tabular-nums}
+.wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;touch-action:pan-y}
+.wstrip.sl{animation:wsl .22s cubic-bezier(.2,.8,.2,1)}
+.wstrip.sr{animation:wsr .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes wsl{from{transform:translateX(40px);opacity:.3}}
+@keyframes wsr{from{transform:translateX(-40px);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.wstrip.sl,.wstrip.sr{animation:none}}
+.whint{font-size:.8rem;color:var(--mut);font-weight:400}
+.wday{-webkit-appearance:none;appearance:none;min-width:0;width:100%;margin:0;overflow:hidden;color:inherit;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:62px;padding:7px 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-variant-numeric:tabular-nums}
 .wday .w{font-size:.75rem;color:var(--mut)}
 .wday .h{font-weight:700;font-size:.95rem}
 .wday .bar{display:flex;height:4px;margin:2px 7px 0;border-radius:2px;overflow:hidden;background:transparent}

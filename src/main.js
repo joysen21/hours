@@ -119,6 +119,7 @@ function loadVal() {
 }
 
 // Wochenleiste unter Speichern: Mo–So der Woche des gewählten Tages, darunter die Einträge dieses Tages
+let wswipe = 0
 function renderWeek() {
   const sel = $('#dt').value, t = today(), box = $('#week'); if (!sel) return
   const [y, m, d] = sel.split('-').map(Number), wd = (new Date(y, m - 1, d).getDay() + 6) % 7
@@ -133,11 +134,22 @@ function renderWeek() {
 
   box.textContent = ''
   const head = document.createElement('div'); head.className = 'whead'
-  head.innerHTML = '<span></span><b></b>'
-  head.children[0].textContent = 'KW ' + isoWeek(sel); head.children[1].textContent = fmt(wsum) + ' h'
+  head.innerHTML = '<span><span></span> <span class="whint">· wischen für andere Woche</span></span><b></b>'
+  head.children[0].children[0].textContent = 'KW ' + isoWeek(sel); head.children[1].textContent = fmt(wsum) + ' h'
   box.appendChild(head)
 
-  const strip = document.createElement('div'); strip.className = 'wstrip'
+  // Wischen nach links/rechts: eine Woche vor/zurück (gleicher Wochentag)
+  const strip = document.createElement('div'); strip.className = 'wstrip' + (wswipe > 0 ? ' sl' : wswipe < 0 ? ' sr' : ''); wswipe = 0
+  let tx = null, ty = 0
+  strip.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY }, { passive: true })
+  strip.addEventListener('touchend', e => {
+    if (tx === null) return
+    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    e.preventDefault()
+    wswipe = dx < 0 ? 1 : -1
+    setDay(addDays(sel, dx < 0 ? 7 : -7))
+  })
   days.forEach((day, i) => {
     const b = document.createElement('button'); b.type = 'button'
     b.className = 'wday' + (day === sel ? ' on' : '') + (day > t ? ' fu' : '') + (day === t ? ' td' : '')
