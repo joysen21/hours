@@ -94,26 +94,29 @@
 
 <section id="v-kunden" hidden>
   <h1>Kunden</h1>
-  <ul id="cl"></ul>
+  <ul id="cl" class="clist"></ul>
   <div class="add"><input type="text" id="nn" placeholder="Name des Hotels" aria-label="Neuer Kunde"><button class="sec" id="na">Hinzufügen</button></div>
-  <p id="cmsg" class="err" role="status"></p>
+  <p id="cmsg" role="status"></p>
 
   <div id="inact" hidden>
     <h2>Inaktiv</h2>
     <p class="mut">Inaktive Kunden erscheinen nicht mehr bei „Erfassen“. Ihre Einträge und Auswertungen bleiben erhalten.</p>
-    <ul id="icl"></ul>
+    <ul id="icl" class="clist"></ul>
   </div>
 
-  <h2>Sicherung</h2>
-  <p class="mut">Die Daten liegen sicher in der Cloud. Optional kannst du eine Sicherung als Text kopieren – oder eine Sicherung aus der alten iPhone-Version hier einfügen und importieren.</p>
-  <button class="sec" id="cp">Sicherung kopieren</button>
-  <textarea id="bk" aria-label="Sicherungstext" placeholder="Sicherungstext hier einfügen, dann importieren"></textarea>
-  <div style="margin-top:10px"><button class="sec" id="rs">Importieren</button></div>
-  <p id="bmsg" role="status"></p>
+  <details class="set">
+    <summary><span>Einstellungen</span><span class="mut">Sicherung, Konto</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <h2>Sicherung</h2>
+    <p class="mut">Die Daten liegen sicher in der Cloud. Optional kannst du eine Sicherung als Text kopieren – oder eine Sicherung aus der alten iPhone-Version hier einfügen und importieren.</p>
+    <button class="sec" id="cp">Sicherung kopieren</button>
+    <textarea id="bk" aria-label="Sicherungstext" placeholder="Sicherungstext hier einfügen, dann importieren"></textarea>
+    <div style="margin-top:10px"><button class="sec" id="rs">Importieren</button></div>
+    <p id="bmsg" role="status"></p>
 
-  <h2>Konto</h2>
-  <p class="mut" id="who"></p>
-  <button class="sec" id="lo">Abmelden</button>
+    <h2>Konto</h2>
+    <p class="mut" id="who"></p>
+    <button class="sec" id="lo">Abmelden</button>
+  </details>
 </section>
 </main>
 <nav id="nav" hidden>

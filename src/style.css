@@ -60,10 +60,6 @@ ul{list-style:none;margin:0;padding:0}
 .add{display:flex;gap:10px;margin-top:10px}
 .add input{margin:0;flex:1}
 ul input[type=text]{margin:0 0 8px}
-.cust{display:flex;gap:8px;align-items:flex-start}
-.cust input[type=text]{flex:1;min-width:0}
-.cust button.sec{flex:none;min-height:48px;padding:0 12px;font-size:.9rem}
-.cust.off input[type=text]{color:var(--mut);background:transparent}
 .ch{display:flex;gap:3px;align-items:flex-end;margin:10px 0 6px}
 .col{flex:1;min-width:0;height:190px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0;border:0;background:none;cursor:pointer}
 .col .v{font-size:.72rem;font-weight:600;text-align:center;color:var(--ink);min-height:1.2em;margin-bottom:2px;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -92,5 +88,33 @@ nav button[aria-current=true]{color:var(--acc);box-shadow:inset 0 3px 0 var(--ac
 .pick .n{display:flex;align-items:center;gap:8px}
 .pick .d{padding-left:18px}
 .row .cn{display:flex;align-items:center;gap:8px}
-.cust .hd{align-self:center;margin:0 2px 8px 4px}
+
+/* Kunden: ruhige Liste, Antippen klappt Bearbeiten auf */
+.clist{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.cust+.cust{border-top:1px solid var(--line)}
+.crow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:12px 12px 12px 16px;border:0;background:none;text-align:left;cursor:pointer}
+.crow .cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .chev{width:18px;height:18px;flex:none;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cust.off .crow{color:var(--mut)}
 .cust.off .hd{opacity:.45}
+.cust.open{box-shadow:inset 0 0 0 2px var(--acc);border-radius:12px}
+.cedit{padding:14px 16px 12px}
+.cedit label{margin:0 0 12px}
+.cnw{display:block;position:relative;margin-top:6px}
+.cnw input[type=text]{margin:0;padding-left:34px;font-weight:400}
+.cnw .hd{position:absolute;left:14px;top:50%;margin-top:-5px}
+.cbtn{display:flex;gap:8px}
+.cbtn .primary.sm{width:auto;flex:1;min-height:44px;font-size:1rem}
+.cbtn .sec{flex:1}
+.ctog{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;margin-top:12px;padding-top:6px;border-top:1px solid var(--line)}
+.ctog .mut{margin:0;font-size:.85rem}
+#cmsg{min-height:0;margin:10px 0 0;font-size:.95rem}
+#cmsg:empty{display:none}
+/* Kunden: Einstellungen eingeklappt */
+.set{margin-top:32px;border-top:1px solid var(--line)}
+.set summary{display:flex;align-items:center;gap:10px;min-height:56px;cursor:pointer;list-style:none;font-weight:700}
+.set summary::-webkit-details-marker{display:none}
+.set summary .mut{margin:0 0 0 auto;font-weight:400}
+.set summary .chev{width:18px;height:18px;flex:none;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease-out}
+.set[open] summary .chev{transform:rotate(180deg)}
+.set h2:first-of-type{margin-top:8px}

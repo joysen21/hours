@@ -67,7 +67,7 @@ function show(v) {
   if (v === 'erfassen') renderForm()
   if (v === 'eintraege') renderList()
   if (v === 'auswertung') renderStats()
-  if (v === 'kunden') renderCust()
+  if (v === 'kunden') { openCust = null; renderCust() }
   window.scrollTo(0, 0)
 }
 
@@ -291,26 +291,50 @@ function renderStats() {
 
 // ---------------------------------------------------------------- Kunden
 
+let openCust = null // Kunde, der gerade zum Bearbeiten aufgeklappt ist
+
+// Ruhige Zeile; Antippen klappt Bearbeiten auf (Name ändern, aktiv/inaktiv)
 function custRow(c) {
-  const li = document.createElement('li'), i = document.createElement('input'), t = document.createElement('button')
-  li.className = 'cust' + (c.active ? '' : ' off')
-  i.type = 'text'; i.value = c.name; i.setAttribute('aria-label', 'Kundenname')
-  i.onchange = async () => {
-    const v = i.value.trim(); if (!v || v === c.name) { i.value = c.name; return }
-    const { error } = await supabase.from('customers').update({ name: v }).eq('id', c.id)
-    if (error) { i.value = c.name; return say($('#cmsg'), 'Umbenennen fehlgeschlagen: ' + errText(error), 1) }
-    c.name = v; say($('#cmsg'), '')
+  const li = document.createElement('li'); li.className = 'cust' + (c.active ? '' : ' off')
+  if (openCust !== c.id) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'crow'
+    b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', c.name + ' bearbeiten')
+    const n = document.createElement('span'); n.className = 'cn'; n.textContent = c.name
+    b.appendChild(dot(c.id)); b.appendChild(n)
+    b.insertAdjacentHTML('beforeend', '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>')
+    b.onclick = () => { openCust = c.id; say($('#cmsg'), ''); renderCust(); const f = $('#ced'); if (f) f.focus() }
+    li.appendChild(b); return li
   }
-  t.type = 'button'; t.className = 'sec'; t.textContent = c.active ? 'Inaktiv setzen' : 'Aktivieren'
-  t.setAttribute('aria-label', (c.active ? 'Inaktiv setzen: ' : 'Aktivieren: ') + c.name)
+  li.classList.add('open')
+  const close = () => { openCust = null; renderCust() }
+  const ed = document.createElement('div'); ed.className = 'cedit'
+  ed.innerHTML = '<label>Name<span class="cnw"><input type="text" id="ced" autocomplete="off"></span></label>'
+    + '<div class="cbtn"><button type="button" class="primary sm">Speichern</button><button type="button" class="sec">Abbrechen</button></div>'
+    + '<div class="ctog"><button type="button" class="link"></button><span class="mut"></span></div>'
+  const i = ed.querySelector('input'); i.value = c.name
+  ed.querySelector('.cnw').prepend(dot(c.id))
+  const [sv, cc] = ed.querySelectorAll('.cbtn button'), t = ed.querySelector('.ctog button')
+  const save = async () => {
+    const v = i.value.trim()
+    if (!v) return say($('#cmsg'), 'Der Name darf nicht leer sein.', 1)
+    if (v === c.name) return close()
+    sv.disabled = true
+    const { error } = await supabase.from('customers').update({ name: v }).eq('id', c.id)
+    sv.disabled = false
+    if (error) return say($('#cmsg'), 'Umbenennen fehlgeschlagen: ' + errText(error), 1)
+    const old = c.name; c.name = v; close(); say($('#cmsg'), '„' + old + '“ heißt jetzt „' + v + '“.')
+  }
+  sv.onclick = save; cc.onclick = close
+  i.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') close() }
+  t.textContent = c.active ? 'Inaktiv setzen' : 'Aktivieren'
+  ed.querySelector('.ctog .mut').textContent = c.active ? 'Erscheint dann nicht mehr beim Erfassen.' : 'Erscheint wieder beim Erfassen.'
   t.onclick = async () => {
     t.disabled = true
     const { error } = await supabase.from('customers').update({ active: !c.active }).eq('id', c.id)
     if (error) { t.disabled = false; return say($('#cmsg'), 'Ändern fehlgeschlagen: ' + errText(error), 1) }
-    c.active = !c.active; say($('#cmsg'), ''); renderCust()
+    c.active = !c.active; close(); say($('#cmsg'), c.name + (c.active ? ' ist wieder aktiv.' : ' ist jetzt inaktiv.'))
   }
-  li.appendChild(dot(c.id)); li.appendChild(i); li.appendChild(t)
-  return li
+  li.appendChild(ed); return li
 }
 function renderCust() {
   const on = S.customers.filter(c => c.active), off = S.customers.filter(c => !c.active)
