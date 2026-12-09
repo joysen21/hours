@@ -260,12 +260,15 @@ function renderStats() {
     const i = +d.slice(5, 7) - 1, h = S.entries[k]; M[i][c] = (M[i][c] || 0) + h; perC[c] = (perC[c] || 0) + h; all += h
   })
   const tots = M.map(m => Object.values(m).reduce((a, b) => a + b, 0)), max = Math.max(1, ...tots)
-  $('#ysum').textContent = all ? fmt(all) + ' Stunden in ' + y : 'Keine Einträge in ' + y + '.'
+  const yse = $('#ysum'); yse.textContent = ''; yse.classList.toggle('mut', !all)
+  if (all) { const b = document.createElement('b'); b.textContent = fmt(all); yse.appendChild(b); yse.append(' Stunden in ' + y) }
+  else yse.textContent = 'Keine Einträge in ' + y + '.'
   const ch = $('#mch'); ch.textContent = ''
   MN.forEach((n, i) => {
     const col = document.createElement('button')
     col.className = 'col'; col.setAttribute('aria-label', n + ' ' + y + ': ' + fmt(tots[i]) + ' Stunden')
-    const v = document.createElement('span'); v.className = 'v'; v.textContent = tots[i] ? Math.round(tots[i]) : ''
+    // Monatswert mit einer Kommastelle; ab 100 h ganzzahlig, sonst zu breit für die Spalte
+    const v = document.createElement('span'); v.className = 'v'; v.textContent = !tots[i] ? '' : tots[i] < 100 ? (+tots[i]).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : Math.round(tots[i])
     const bar = document.createElement('div'); bar.className = 'bar'; bar.style.height = Math.round(tots[i] / max * 140) + 'px'
     S.customers.forEach((c, ci) => { const h = M[i][c.id]; if (!h) return; const s = document.createElement('i'); s.style.flex = h + ' 1 0'; s.style.background = hc(c.id); bar.appendChild(s) })
     const l = document.createElement('span'); l.className = 'l'; l.textContent = n

@@ -66,7 +66,11 @@ ul input[type=text]{margin:0 0 8px}
 .cust.off input[type=text]{color:var(--mut);background:transparent}
 .ch{display:flex;gap:3px;align-items:flex-end;margin:10px 0 6px}
 .col{flex:1;min-width:0;height:190px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0;border:0;background:none;cursor:pointer}
-.col .v{font-size:.68rem;text-align:center;color:var(--mut);min-height:1em;font-variant-numeric:tabular-nums}
+.col .v{font-size:.72rem;font-weight:600;text-align:center;color:var(--ink);min-height:1.2em;margin-bottom:2px;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+/* Auswertung: Jahressumme als Blickfang */
+.ysum{margin:4px 0 8px;color:var(--mut);font-size:1rem}
+.ysum b{display:block;color:var(--ink);font-size:2.5rem;line-height:1.05;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ysum.mut{font-size:.85rem}
 .col .bar{display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden}
 .col .bar i{display:block;min-height:0}
 .col .l{font-size:.7rem;text-align:center;color:var(--mut);padding-top:4px;border-top:1px solid var(--ink)}
