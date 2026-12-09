@@ -70,9 +70,15 @@
 
 <section id="v-eintraege" hidden>
   <h1>Einträge</h1>
-  <label>Monat<input type="month" id="mo"></label>
-  <div id="tots"></div>
-  <ul id="list"></ul>
+  <div class="mon">
+    <button class="sec ic" id="mprev" type="button" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <label class="mpick"><span id="mlab"></span><input type="month" id="mo" aria-label="Monat wählen"></label>
+    <button class="sec ic" id="mnext" type="button" aria-label="Nächster Monat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+  <div id="cards"></div>
+  <p id="shmsg" role="status"></p>
+  <div id="filt" hidden></div>
+  <div id="list"></div>
 </section>
 
 <section id="v-auswertung" hidden>

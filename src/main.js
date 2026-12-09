@@ -149,23 +149,95 @@ async function saveEntry() {
 
 // ---------------------------------------------------------------- Einträge
 
+const WD = ['So','Mo','Di','Mi','Do','Fr','Sa']
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember']
+const dObj = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
+const dayLabel = s => WD[dObj(s).getDay()] + ' ' + s.slice(8, 10) + '.' + s.slice(5, 7) + '.'
+const monthLabel = m => MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4)
+// ISO-Kalenderwoche
+function isoWeek(s) {
+  const d = dObj(s); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7)
+  const w1 = new Date(d.getFullYear(), 0, 4)
+  return 1 + Math.round(((d - w1) / 864e5 - 3 + (w1.getDay() + 6) % 7) / 7)
+}
+let filt = null // Kunde, auf den die Einträge-Liste gefiltert ist
+
+function shiftMonth(n) {
+  const [y, m] = $('#mo').value.split('-').map(Number), d = new Date(y, m - 1 + n, 1)
+  $('#mo').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); renderList()
+}
+
+function shareText(c, m, keys) {
+  const lines = keys.map(k => dayLabel(k.split('|')[1]) + ' – ' + fmt(S.entries[k]) + ' h')
+  const sum = keys.reduce((a, k) => a + S.entries[k], 0)
+  return 'Stunden ' + name(c) + ' – ' + monthLabel(m) + '\n\n' + lines.join('\n') + '\n\nSumme: ' + fmt(sum) + ' h'
+}
+async function share(c, m, keys) {
+  const text = shareText(c, m, keys), msg = $('#shmsg')
+  say(msg, '')
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Stunden ' + name(c) + ' – ' + monthLabel(m), text }); return }
+    catch (e) { if (e && e.name === 'AbortError') return }
+  }
+  try { await navigator.clipboard.writeText(text); say(msg, 'Stunden für ' + name(c) + ' kopiert. Du kannst sie jetzt einfügen.') }
+  catch (e) { say(msg, 'Teilen ist hier nicht möglich.', 1) }
+}
+
 function renderList() {
   if (!$('#mo').value) $('#mo').value = today().slice(0, 7)
-  const m = $('#mo').value, rows = Object.keys(S.entries).filter(k => k.split('|')[1].startsWith(m))
-    .sort((a, b) => b.split('|')[1].localeCompare(a.split('|')[1]) || name(a.split('|')[0]).localeCompare(name(b.split('|')[0])))
-  const tot = {}; let all = 0
-  rows.forEach(k => { const c = k.split('|')[0]; tot[c] = (tot[c] || 0) + S.entries[k]; all += S.entries[k] })
-  const t = $('#tots'); t.textContent = ''
-  if (!rows.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'Keine Einträge in diesem Monat.'; t.appendChild(p) }
-  else {
-    Object.keys(tot).forEach(c => { const r = document.createElement('div'); r.className = 'tot'; r.innerHTML = '<span></span><b></b>'; r.children[0].textContent = name(c); r.children[1].textContent = fmt(tot[c]) + ' h'; t.appendChild(r) })
-    const r = document.createElement('div'); r.className = 'tot all'; r.innerHTML = '<span>Summe</span><b></b>'; r.children[1].textContent = fmt(all) + ' h'; t.appendChild(r)
+  const m = $('#mo').value
+  $('#mlab').textContent = monthLabel(m)
+  const all = Object.keys(S.entries).filter(k => k.split('|')[1].startsWith(m))
+    .sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1]) || name(a.split('|')[0]).localeCompare(name(b.split('|')[0])))
+  const byC = {}; all.forEach(k => { const c = k.split('|')[0]; (byC[c] = byC[c] || []).push(k) })
+  if (filt && !byC[filt]) filt = null
+  const sum = ks => ks.reduce((a, k) => a + S.entries[k], 0)
+
+  // Karten je Kunde: Monatssumme, Antippen filtert, Teilen
+  const cards = $('#cards'); cards.textContent = ''; say($('#shmsg'), '')
+  if (!all.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'Keine Einträge im ' + monthLabel(m) + '.'; cards.appendChild(p) }
+  Object.keys(byC).sort((a, b) => sum(byC[b]) - sum(byC[a])).forEach(c => {
+    const ks = byC[c], card = document.createElement('div'), pick = document.createElement('button'), sh = document.createElement('button')
+    card.className = 'card' + (filt === c ? ' on' : '')
+    pick.type = 'button'; pick.className = 'pick'; pick.setAttribute('aria-pressed', filt === c)
+    pick.innerHTML = '<span class="n"></span><span class="d"></span><b></b>'
+    pick.querySelector('.n').textContent = name(c)
+    pick.querySelector('.d').textContent = ks.length + (ks.length === 1 ? ' Tag' : ' Tage')
+    pick.querySelector('b').textContent = fmt(sum(ks)) + ' h'
+    pick.onclick = () => { filt = filt === c ? null : c; renderList() }
+    sh.type = 'button'; sh.className = 'sec share'; sh.textContent = 'Teilen'
+    sh.setAttribute('aria-label', 'Stunden ' + name(c) + ' teilen')
+    sh.onclick = () => share(c, m, ks)
+    card.appendChild(pick); card.appendChild(sh); cards.appendChild(card)
+  })
+  if (Object.keys(byC).length > 1) {
+    const r = document.createElement('div'); r.className = 'tot all'; r.innerHTML = '<span>Summe ' + MONTHS[+m.slice(5, 7) - 1] + '</span><b></b>'
+    r.querySelector('b').textContent = fmt(sum(all)) + ' h'; cards.appendChild(r)
   }
-  const ul = $('#list'); ul.textContent = ''
-  rows.forEach(k => {
-    const [c, d] = k.split('|'), li = document.createElement('li'), b = document.createElement('button')
-    b.className = 'row'; b.innerHTML = '<span></span><b></b>'
-    b.children[0].textContent = fmtDate(d) + '  ' + name(c); b.children[1].textContent = fmt(S.entries[k]) + ' h'
+
+  const f = $('#filt'); f.hidden = !filt; f.textContent = ''
+  if (filt) {
+    const t = document.createElement('span'); t.textContent = 'Nur ' + name(filt)
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Alle zeigen'
+    b.onclick = () => { filt = null; renderList() }
+    f.appendChild(t); f.appendChild(b)
+  }
+
+  // Tage, nach Kalenderwoche gegliedert
+  const list = $('#list'); list.textContent = ''
+  let ul = null, wk = null
+  ;(filt ? byC[filt] : all).forEach(k => {
+    const [c, d] = k.split('|'), w = isoWeek(d)
+    if (w !== wk) {
+      wk = w; const h = document.createElement('h2'); h.className = 'kw'; h.textContent = 'KW ' + w; list.appendChild(h)
+      ul = document.createElement('ul'); list.appendChild(ul)
+    }
+    const li = document.createElement('li'), b = document.createElement('button')
+    b.className = 'row'; b.innerHTML = '<span class="dt"></span><span class="cn"></span><b></b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
+    b.querySelector('.dt').textContent = dayLabel(d)
+    b.querySelector('.cn').textContent = filt ? '' : name(c)
+    b.querySelector('b').textContent = fmt(S.entries[k]) + ' h'
+    b.setAttribute('aria-label', dayLabel(d) + ', ' + name(c) + ', ' + fmt(S.entries[k]) + ' Stunden, bearbeiten')
     b.onclick = () => { $('#dt').value = d; pin = c; show('erfassen') }
     li.appendChild(b); ul.appendChild(li)
   })
@@ -363,7 +435,7 @@ function bind() {
   $('#goc').onclick = () => show('kunden')
   $('#cs').onchange = loadVal; $('#dt').onchange = loadVal
   $('#mi').onclick = () => step(-.5); $('#pl').onclick = () => step(.5)
-  $('#sv').onclick = saveEntry; $('#hr').oninput = () => syncSave(true); $('#mo').onchange = renderList; $('#yr').onchange = renderStats
+  $('#sv').onclick = saveEntry; $('#hr').oninput = () => syncSave(true); $('#mo').onchange = renderList; $('#mprev').onclick = () => shiftMonth(-1); $('#mnext').onclick = () => shiftMonth(1); $('#yr').onchange = renderStats
   $('#na').onclick = addCust; $('#nn').onkeydown = e => { if (e.key === 'Enter') addCust() }
   $('#cp').onclick = backup; $('#rs').onclick = restore
   $('#lf').onsubmit = submitLogin; $('#ltog').onclick = () => setLoginMode(!signUpMode); $('#lfgt').onclick = forgot
