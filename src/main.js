@@ -109,6 +109,64 @@ function loadVal() {
   const v = S.entries[$('#cs').value + '|' + $('#dt').value]
   $('#hr').value = v === undefined ? '' : v
   syncSave(true)
+  renderWeek()
+}
+
+// Wochenleiste unter Speichern: Mo–So der Woche des gewählten Tages, darunter die Einträge dieses Tages
+function renderWeek() {
+  const sel = $('#dt').value, t = today(), box = $('#week'); if (!sel) return
+  const [y, m, d] = sel.split('-').map(Number), wd = (new Date(y, m - 1, d).getDay() + 6) % 7
+  const mon = addDays(sel, -wd), days = Array.from({ length: 7 }, (_, i) => addDays(mon, i))
+  const byDay = {}; let wsum = 0
+  days.forEach(day => { byDay[day] = [] })
+  Object.keys(S.entries).forEach(k => { const [c, day] = k.split('|'); if (byDay[day]) { byDay[day].push(c); wsum += S.entries[k] } })
+  const ord = id => S.customers.findIndex(c => c.id === id)
+  Object.values(byDay).forEach(a => a.sort((p, q) => ord(p) - ord(q)))
+  const sumOf = day => byDay[day].reduce((a, c) => a + S.entries[c + '|' + day], 0)
+  const h1 = v => v ? (+v).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '–'
+
+  box.textContent = ''
+  const head = document.createElement('div'); head.className = 'whead'
+  head.innerHTML = '<span></span><b></b>'
+  head.children[0].textContent = 'KW ' + isoWeek(sel); head.children[1].textContent = fmt(wsum) + ' h'
+  box.appendChild(head)
+
+  const strip = document.createElement('div'); strip.className = 'wstrip'
+  days.forEach((day, i) => {
+    const b = document.createElement('button'); b.type = 'button'
+    b.className = 'wday' + (day === sel ? ' on' : '') + (day > t ? ' fu' : '') + (day === t ? ' td' : '')
+    const s1 = sumOf(day)
+    b.setAttribute('aria-label', ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i] + ' ' + fmtDate(day) + ': ' + (s1 ? fmt(s1) + ' Stunden' : 'nichts erfasst'))
+    if (day === sel) b.setAttribute('aria-current', 'date')
+    b.innerHTML = '<span class="w"></span><span class="h"></span><span class="bar"></span>'
+    b.querySelector('.w').textContent = ['Mo','Di','Mi','Do','Fr','Sa','So'][i]
+    b.querySelector('.h').textContent = h1(s1)
+    byDay[day].forEach(c => { const seg = document.createElement('i'); seg.style.flex = S.entries[c + '|' + day] + ' 1 0'; seg.style.background = hc(c); b.querySelector('.bar').appendChild(seg) })
+    b.onclick = () => setDay(day)
+    strip.appendChild(b)
+  })
+  box.appendChild(strip)
+
+  const dh = document.createElement('div'); dh.className = 'whead sm'
+  dh.innerHTML = '<span></span><span class="mut"></span>'
+  dh.children[0].textContent = dayLabel(sel); dh.children[1].textContent = sumOf(sel) ? fmt(sumOf(sel)) + ' h' : ''
+  box.appendChild(dh)
+  if (!byDay[sel].length) { const p = document.createElement('p'); p.className = 'mut wnone'; p.textContent = 'An diesem Tag ist noch nichts erfasst.'; box.appendChild(p); return }
+  const ul = document.createElement('ul'); ul.className = 'wlist'
+  byDay[sel].forEach(c => {
+    const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'row'
+    b.innerHTML = '<span class="cn"></span><b></b>'
+    b.querySelector('.cn').textContent = name(c); b.querySelector('.cn').prepend(dot(c))
+    b.querySelector('b').textContent = fmt(S.entries[c + '|' + sel]) + ' h'
+    if (c === $('#cs').value) b.classList.add('cur')
+    b.setAttribute('aria-label', name(c) + ', ' + fmt(S.entries[c + '|' + sel]) + ' Stunden, ins Formular laden')
+    b.onclick = () => {
+      if ([...$('#cs').options].some(o => o.value === c)) { $('#cs').value = c; $('#csd').style.background = hc(c); loadVal() }
+      else { pin = c; renderForm() }
+    }
+    li.appendChild(b); ul.appendChild(li)
+  })
+  box.appendChild(ul)
 }
 // Leer/0 bei vorhandenem Eintrag = löschen: Knopf sagt das deutlich. Ohne Eintrag gibt es nichts zu speichern.
 // withMsg: Hinweis unter dem Knopf passend zum Zustand neu schreiben (nicht nach dem Speichern)
@@ -163,12 +221,12 @@ async function saveEntry() {
       if (error) throw error
       S.entries[k] = prev
       if ($('#cs').value === c && $('#dt').value === d) $('#hr').value = prev
-      syncSave(); say($('#msg'), 'Wiederhergestellt: ' + fmt(prev) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.')
+      syncSave(); renderWeek(); say($('#msg'), 'Wiederhergestellt: ' + fmt(prev) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.')
     })
     else { say($('#msg'), 'Gespeichert: ' + fmt(v) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.'); $('#msg').className = 'ok' }
   } catch (e) {
     say($('#msg'), (v === 0 ? 'Nicht gelöscht: ' : 'Nicht gespeichert: ') + errText(e), 1)
-  } finally { syncSave() }
+  } finally { syncSave(); renderWeek() }
 }
 
 // ---------------------------------------------------------------- Einträge
