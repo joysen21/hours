@@ -78,6 +78,7 @@
 
 <section id="v-eintraege" hidden>
   <h1>Einträge</h1>
+  <button type="button" class="bban" id="bban" hidden><span><b></b><span class="sub"></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   <div class="mon">
     <button class="sec ic" id="mprev" type="button" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
     <label class="mpick"><span id="mlab"></span><input type="month" id="mo" aria-label="Monat wählen"></label>
@@ -133,6 +134,13 @@
   <button data-v="auswertung">Auswertung</button>
   <button data-v="kunden">Kunden</button>
 </nav>
+<dialog id="bsheet" class="sheet" aria-labelledby="bstitle">
+  <h2 id="bstitle"></h2>
+  <p class="mut">So wird es geteilt:</p>
+  <pre id="bspre"></pre>
+  <div class="cbtn"><button type="button" class="primary sm" id="bsgo">Teilen</button><button type="button" class="sec" id="bsno">Abbrechen</button></div>
+  <p class="mut bsn">Nach dem Teilen wird der Monat als gesendet markiert.</p>
+</dialog>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

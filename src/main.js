@@ -12,9 +12,10 @@ const APP_VIEWS = ['erfassen','eintraege','auswertung','kunden']
 
 // Lokaler Zustand – gleiche Struktur wie in der ursprünglichen Version:
 // customers: [{id,name,active}], entries: { 'customerId|YYYY-MM-DD': stunden }
-let S = { customers: [], entries: {} }
+let S = { customers: [], entries: {}, bills: {} }
 let user = null
 let loaded = false
+let billsOk = false
 let signUpMode = false
 let pin = null // Kunde, der beim nächsten Öffnen von „Erfassen“ gewählt sein soll (auch inaktiv)
 let recovering = /type=recovery/.test(location.hash)
@@ -55,6 +56,11 @@ async function loadAll() {
   S.customers = c.data
   S.entries = {}
   e.forEach(r => { S.entries[r.customer_id + '|' + r.day] = Number(r.hours) })
+  // Abrechnungsstatus; fehlt die Tabelle noch (SQL nicht ausgeführt), läuft die App ohne ihn weiter
+  const b = await supabase.from('billings').select('customer_id,month,hours,sent_at')
+  billsOk = !b.error
+  S.bills = {}
+  if (billsOk) b.data.forEach(r => { S.bills[r.customer_id + '|' + r.month] = { hours: Number(r.hours), sent_at: r.sent_at } })
   loaded = true
 }
 
@@ -254,15 +260,67 @@ function shareText(c, m, keys) {
   const sum = keys.reduce((a, k) => a + S.entries[k], 0)
   return 'Stunden ' + name(c) + ' – ' + monthLabel(m) + '\n\n' + lines.join('\n') + '\n\nSumme: ' + fmt(sum) + ' h'
 }
-async function share(c, m, keys) {
-  const text = shareText(c, m, keys), msg = $('#shmsg')
-  say(msg, '')
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Stunden ' + name(c) + ' – ' + monthLabel(m), text }); return }
-    catch (e) { if (e && e.name === 'AbortError') return }
+// Abrechnen: Vorschau zeigen, dann teilen; nach erfolgreichem Teilen automatisch als gesendet markieren
+const r2 = v => Math.round(v * 100) / 100
+function billState(c, m, total) {
+  const b = S.bills[c + '|' + m]
+  if (!b) return { st: 'open' }
+  return r2(b.hours) === r2(total) ? { st: 'sent', b } : { st: 'changed', b }
+}
+function openBill(c, m, keys) {
+  const dlg = $('#bsheet'), text = shareText(c, m, keys)
+  $('#bstitle').textContent = name(c) + ' · ' + monthLabel(m)
+  $('#bspre').textContent = text
+  $('#bsgo').textContent = navigator.share ? 'Teilen' : 'Kopieren'
+  $('#bsgo').onclick = async () => {
+    let done = false
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Stunden ' + name(c) + ' – ' + monthLabel(m), text }); done = true }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    if (!done) {
+      try { await navigator.clipboard.writeText(text); done = true }
+      catch (e) { dlg.close(); return say($('#shmsg'), 'Teilen ist hier nicht möglich.', 1) }
+    }
+    dlg.close()
+    await markSent(c, m, keys.reduce((a, k) => a + S.entries[k], 0), navigator.share ? 'Gesendet' : 'Kopiert')
   }
-  try { await navigator.clipboard.writeText(text); say(msg, 'Stunden für ' + name(c) + ' kopiert. Du kannst sie jetzt einfügen.') }
-  catch (e) { say(msg, 'Teilen ist hier nicht möglich.', 1) }
+  $('#bsno').onclick = () => dlg.close()
+  dlg.showModal()
+}
+async function markSent(c, m, hours, verb) {
+  const msg = $('#shmsg'), k = c + '|' + m, prev = S.bills[k]
+  if (!billsOk) return say(msg, verb + '. Den Status „gesendet“ zeigt die App, sobald die neue Datenbanktabelle eingerichtet ist.')
+  const { data, error } = await supabase.from('billings').upsert({ customer_id: c, month: m, hours: r2(hours), sent_at: new Date().toISOString() }, { onConflict: 'customer_id,month' }).select('hours,sent_at').single()
+  if (error) return say(msg, verb + ', aber der Status konnte nicht gespeichert werden: ' + errText(error), 1)
+  S.bills[k] = { hours: Number(data.hours), sent_at: data.sent_at }
+  renderList()
+  say(msg, verb + ': ' + name(c) + ', ' + monthLabel(m) + '. Als gesendet markiert. ')
+  const u = document.createElement('button'); u.type = 'button'; u.className = 'link undo'; u.textContent = 'Rückgängig'
+  u.onclick = async () => {
+    u.disabled = true
+    const res = prev
+      ? await supabase.from('billings').upsert({ customer_id: c, month: m, hours: prev.hours, sent_at: prev.sent_at }, { onConflict: 'customer_id,month' })
+      : await supabase.from('billings').delete().eq('customer_id', c).eq('month', m)
+    if (res.error) { u.disabled = false; return say(msg, 'Rückgängig fehlgeschlagen: ' + errText(res.error), 1) }
+    if (prev) S.bills[k] = prev; else delete S.bills[k]
+    renderList(); say(msg, 'Markierung zurückgenommen.')
+  }
+  msg.appendChild(u)
+}
+const fmtShort = iso => { const d = new Date(iso); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' }
+
+// Hinweis oben: Vormonat mit offenen Hotels
+function renderBillBanner() {
+  const ban = $('#bban'), pm = addDays(today().slice(0, 7) + '-01', -1).slice(0, 7)
+  const byC = {}
+  Object.keys(S.entries).forEach(k => { const [c, d] = k.split('|'); if (d.startsWith(pm)) byC[c] = (byC[c] || 0) + S.entries[k] })
+  const ids = Object.keys(byC), open = ids.filter(c => billState(c, pm, byC[c]).st !== 'sent')
+  ban.hidden = !billsOk || !open.length || $('#mo').value === pm
+  if (ban.hidden) return
+  ban.querySelector('b').textContent = MONTHS[+pm.slice(5, 7) - 1] + ' abrechnen'
+  ban.querySelector('.sub').textContent = open.length + ' von ' + ids.length + (ids.length === 1 ? ' Hotel offen' : ' Hotels offen')
+  ban.onclick = () => { $('#mo').value = pm; filt = null; renderList() }
 }
 
 function renderList() {
@@ -276,10 +334,10 @@ function renderList() {
   const sum = ks => ks.reduce((a, k) => a + S.entries[k], 0)
 
   // Karten je Kunde: Monatssumme, Antippen filtert, Teilen
-  const cards = $('#cards'); cards.textContent = ''; say($('#shmsg'), '')
+  const cards = $('#cards'); cards.textContent = ''; say($('#shmsg'), ''); renderBillBanner()
   if (!all.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'Keine Einträge im ' + monthLabel(m) + '.'; cards.appendChild(p) }
   Object.keys(byC).sort((a, b) => sum(byC[b]) - sum(byC[a])).forEach(c => {
-    const ks = byC[c], card = document.createElement('div'), pick = document.createElement('button'), sh = document.createElement('button')
+    const ks = byC[c], card = document.createElement('div'), pick = document.createElement('button'), sh = document.createElement('button'), tot = sum(ks)
     card.className = 'card' + (filt === c ? ' on' : '')
     pick.type = 'button'; pick.className = 'pick'; pick.setAttribute('aria-pressed', filt === c)
     pick.innerHTML = '<span class="n"></span><span class="d"></span><b></b>'
@@ -287,10 +345,20 @@ function renderList() {
     pick.querySelector('.d').textContent = ks.length + (ks.length === 1 ? ' Tag' : ' Tage')
     pick.querySelector('b').textContent = fmt(sum(ks)) + ' h'
     pick.onclick = () => { filt = filt === c ? null : c; renderList() }
-    sh.type = 'button'; sh.className = 'sec share'; sh.textContent = 'Teilen'
-    sh.setAttribute('aria-label', 'Stunden ' + name(c) + ' teilen')
-    sh.onclick = () => share(c, m, ks)
-    card.appendChild(pick); card.appendChild(sh); cards.appendChild(card)
+    // Abrechnungszeile: offen / gesendet / geändert seit Senden
+    const bs = billState(c, m, tot), past = m < today().slice(0, 7), row = document.createElement('div'), st = document.createElement('span')
+    row.className = 'bill'
+    if (!billsOk) st.textContent = ''
+    else if (bs.st === 'open') { st.className = 'mut'; st.textContent = past ? 'Offen' : 'Monat läuft noch' }
+    else if (bs.st === 'sent') { st.className = 'sent'; st.textContent = '✓ Gesendet ' + fmtShort(bs.b.sent_at) }
+    else { st.className = 'chg'; st.textContent = 'Geändert seit Senden (vorher ' + fmt(bs.b.hours) + ' h)' }
+    sh.type = 'button'
+    sh.className = (billsOk && past && bs.st !== 'sent') ? 'primary sm share' : 'sec share'
+    sh.textContent = !billsOk ? 'Teilen' : bs.st === 'open' ? 'Abrechnen' : bs.st === 'sent' ? 'Erneut' : 'Neu senden'
+    sh.setAttribute('aria-label', sh.textContent + ': ' + name(c) + ', ' + monthLabel(m))
+    sh.onclick = () => openBill(c, m, ks)
+    row.appendChild(st); row.appendChild(sh)
+    card.appendChild(pick); card.appendChild(row); cards.appendChild(card)
   })
   if (Object.keys(byC).length > 1) {
     const r = document.createElement('div'); r.className = 'tot all'; r.innerHTML = '<span>Summe ' + MONTHS[+m.slice(5, 7) - 1] + '</span><b></b>'
@@ -570,7 +638,7 @@ if (!configured) {
     setTimeout(() => {
       if (event === 'PASSWORD_RECOVERY') { recovering = true; user = session?.user || null; return show('reset') }
       const nu = session?.user || null
-      if (!nu) { user = null; loaded = false; S = { customers: [], entries: {} }; setLoginMode(false); return show('login') }
+      if (!nu) { user = null; loaded = false; S = { customers: [], entries: {}, bills: {} }; setLoginMode(false); return show('login') }
       const changed = !user || user.id !== nu.id
       user = nu
       // !loaded: nach einem Ladefehler muss eine erneute Anmeldung desselben Benutzers neu laden
