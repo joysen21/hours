@@ -74,7 +74,9 @@ function show(v) {
 // ---------------------------------------------------------------- Erfassen
 
 function renderForm() {
-  const sel = $('#cs'), want = pin || sel.value; pin = null; sel.textContent = ''
+  // Zuletzt gewählter Kunde (pro Gerät und Benutzer gemerkt), falls noch aktiv
+  const last = lastCust(), lastOk = S.customers.some(c => c.id === last && c.active)
+  const sel = $('#cs'), want = pin || sel.value || (lastOk ? last : ''); pin = null; sel.textContent = ''
   // Nur aktive Kunden zur Auswahl – außer ein inaktiver wurde aus den Einträgen heraus geöffnet
   const opts = S.customers.filter(c => c.active || c.id === want)
   opts.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name + (c.active ? '' : ' (inaktiv)'); sel.appendChild(o) })
@@ -86,7 +88,24 @@ function renderForm() {
   if (!$('#dt').value) $('#dt').value = today()
   loadVal()
 }
+const LAST_KEY = () => 'stunden.lastCust.' + (user ? user.id : '')
+function lastCust() { try { return localStorage.getItem(LAST_KEY()) } catch (e) { return null } }
+function rememberCust(id) { try { localStorage.setItem(LAST_KEY(), id) } catch (e) {} }
+
+// Datumszeile: Wochentag + Datum anzeigen, Heute/Gestern markieren
+const isoDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+function addDays(s, n) { const [y, m, d] = s.split('-').map(Number); return isoDay(new Date(y, m - 1, d + n)) }
+function setDay(d) { $('#dt').value = d; loadVal() }
+function syncDay() {
+  const d = $('#dt').value, t = today(), y = addDays(t, -1)
+  const [yy, mm, dd] = d.split('-').map(Number)
+  $('#dlab').textContent = ['So','Mo','Di','Mi','Do','Fr','Sa'][new Date(yy, mm - 1, dd).getDay()] + ', ' + fmtDate(d)
+  $('#dtoday').setAttribute('aria-pressed', d === t); $('#dyest').setAttribute('aria-pressed', d === y)
+}
+
 function loadVal() {
+  if (!$('#dt').value) $('#dt').value = today()
+  syncDay()
   const v = S.entries[$('#cs').value + '|' + $('#dt').value]
   $('#hr').value = v === undefined ? '' : v
   syncSave(true)
@@ -131,6 +150,7 @@ async function saveEntry() {
   if (isNaN(v) || v < 0 || v > 24) return say($('#msg'), 'Bitte eine Zahl zwischen 0 und 24 eingeben.', 1)
   const k = c + '|' + d, btn = $('#sv'), prev = S.entries[k]
   if (v === 0 && prev === undefined) return syncSave()
+  rememberCust(c)
   btn.disabled = true; say($('#msg'), v === 0 ? 'Löscht …' : 'Speichert …')
   try {
     const res = v === 0
@@ -464,7 +484,9 @@ async function enterApp() {
 function bind() {
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v))
   $('#goc').onclick = () => show('kunden')
-  $('#cs').onchange = () => { $('#csd').style.background = hc($('#cs').value); loadVal() }; $('#dt').onchange = loadVal
+  $('#cs').onchange = () => { $('#csd').style.background = hc($('#cs').value); rememberCust($('#cs').value); loadVal() }; $('#dt').onchange = loadVal
+  $('#dtoday').onclick = () => setDay(today()); $('#dyest').onclick = () => setDay(addDays(today(), -1))
+  $('#dprev').onclick = () => setDay(addDays($('#dt').value || today(), -1)); $('#dnext').onclick = () => setDay(addDays($('#dt').value || today(), 1))
   $('#mi').onclick = () => step(-.5); $('#pl').onclick = () => step(.5)
   $('#sv').onclick = saveEntry; $('#hr').oninput = () => syncSave(true); $('#mo').onchange = renderList; $('#mprev').onclick = () => shiftMonth(-1); $('#mnext').onclick = () => shiftMonth(1); $('#yr').onchange = renderStats
   $('#na').onclick = addCust; $('#nn').onkeydown = e => { if (e.key === 'Enter') addCust() }

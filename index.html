@@ -56,7 +56,12 @@
   </div>
   <div id="form">
     <label>Kunde<span class="selw"><i class="hd" id="csd" aria-hidden="true"></i><select id="cs"></select></span></label>
-    <label>Tag<input type="date" id="dt"></label>
+    <div class="dhead"><span class="lbl" id="dtl">Tag</span><span class="qd"><button type="button" class="chip" id="dtoday">Heute</button><button type="button" class="chip" id="dyest">Gestern</button></span></div>
+    <div class="mon dnav">
+      <button class="sec ic" id="dprev" type="button" aria-label="Vorheriger Tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <label class="mpick"><span id="dlab"></span><input type="date" id="dt" aria-labelledby="dtl"></label>
+      <button class="sec ic" id="dnext" type="button" aria-label="Nächster Tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
     <div class="hrs">
       <button id="mi" aria-label="0,5 Stunden weniger">−</button>
       <input id="hr" type="number" inputmode="decimal" step="any" min="0" max="24" placeholder="0" aria-label="Stunden">
