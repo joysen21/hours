@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stunden">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#0f5f5a">
+<meta name="theme-color" content="#eef1ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1918" media="(prefers-color-scheme: dark)">
 <title>Stunden</title>
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -25,6 +26,7 @@
 </section>
 
 <section id="v-login" hidden>
+  <img class="logo" src="/icon-192.png" alt="" width="64" height="64">
   <h1>Stunden</h1>
   <p class="mut" id="lmode">Melde dich an, um deine Stunden zu erfassen.</p>
   <form id="lf">
@@ -64,7 +66,7 @@
     </div>
     <div class="hrs">
       <button id="mi" aria-label="0,5 Stunden weniger">−</button>
-      <input id="hr" type="number" inputmode="decimal" step="any" min="0" max="24" placeholder="0" aria-label="Stunden">
+      <input id="hr" type="number" inputmode="decimal" step="any" min="0" max="24" placeholder="–" aria-label="Stunden">
       <button id="pl" aria-label="0,5 Stunden mehr">+</button>
     </div>
     <p class="hint">Stunden an diesem Tag für diesen Kunden. Leer oder 0 löscht den Eintrag.</p>

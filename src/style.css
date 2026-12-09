@@ -127,3 +127,12 @@ nav button[aria-current=true]{color:var(--acc);box-shadow:inset 0 3px 0 var(--ac
 .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--aci)}
 .dnav{margin-bottom:14px}
 .dnav .mpick{font-variant-numeric:tabular-nums}
+
+/* Feinschliff */
+h1,h2{text-wrap:balance}
+p{text-wrap:pretty}
+#msg.ok{color:var(--acc);font-weight:600}
+.hrs input::placeholder{color:var(--mut);font-weight:400}
+.logo{display:block;width:64px;height:64px;border-radius:15px;margin:24px 0 14px}
+::selection{background:color-mix(in srgb,var(--acc) 28%,transparent)}
+input,textarea{caret-color:var(--acc)}

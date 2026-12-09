@@ -165,7 +165,7 @@ async function saveEntry() {
       if ($('#cs').value === c && $('#dt').value === d) $('#hr').value = prev
       syncSave(); say($('#msg'), 'Wiederhergestellt: ' + fmt(prev) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.')
     })
-    else say($('#msg'), 'Gespeichert: ' + fmt(v) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.')
+    else { say($('#msg'), 'Gespeichert: ' + fmt(v) + ' h am ' + fmtDate(d) + ' für ' + name(c) + '.'); $('#msg').className = 'ok' }
   } catch (e) {
     say($('#msg'), (v === 0 ? 'Nicht gelöscht: ' : 'Nicht gespeichert: ') + errText(e), 1)
   } finally { syncSave() }
@@ -495,6 +495,13 @@ function bind() {
   $('#rf').onsubmit = submitReset
   $('#lo').onclick = () => { if (confirm('Wirklich abmelden?')) supabase.auth.signOut() }
 }
+
+let hiddenAt = 0
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return }
+  // Nach mehr als 5 Minuten im Hintergrund: Erfassen neu aufbauen, damit keine alte Meldung stehen bleibt
+  if (hiddenAt && Date.now() - hiddenAt > 5 * 60e3 && loaded && !$('#v-erfassen').hidden) renderForm()
+})
 
 if (!configured) {
   show('config')
